@@ -11,7 +11,7 @@ This is an opinionated go project template to use as a starting point for new pr
 
 - Builds with [GoReleaser](https://goreleaser.com)
   - Automated with GitHub Actions
-  - Signed with Cosign (providing you generate a private key)
+  - Signed with Cosign keyless signing in GitHub Actions (a local key pair is only needed to sign local builds)
 - Linting with [golangci-lint](https://golangci-lint.run/)
   - Automated with GitHub Actions
 - Builds with Docker
@@ -55,7 +55,7 @@ You can opt to generate a cosign keypair locally and set the following environme
 `goreleaser --clean --snapshot` without the `--skip sign` flag to get signed artifacts.
 
 Environment Variables:
--
+
 - COSIGN_PASSWORD
 - COSIGN_KEY (path to the key file) (recommend cosign.key, it is git ignored already)
 
@@ -69,8 +69,12 @@ cosign generate-key-pair
 1. Generate Cosign Keys (optional if you want to run with signing locally, see above)
 1. Replace swade1987 with your GitHub username or organization across the whole project
 1. Update `.goreleaser.yml`, search/replace go-project-template with new project name, adjust GitHub owner
+   (the `signs` ids must keep matching the build id, or nothing gets signed)
 1. Update `main.go`,
 1. Update `go.mod`, rename go project (using IDE is best so renames happen across all files)
+1. Replace the `example` command (`pkg/commands/example` and its import in `main.go`) with your own commands
+1. Replace this README's template sections (Features, Opinionated Decisions, Configure) with your project's own
+   description, then run `make docs-seed` to copy it to `docs/index.md`
 
 ### Docker
 

@@ -30,12 +30,13 @@ sboms:
   - artifacts: archive
 archives:
   - id: go-project-template
-    builds:
+    ids:
       - go-project-template
     name_template: "{{ .ProjectName }}-v{{ .Version }}-{{ .Os }}-{{ .Arch }}{{ .Arm }}"
     format_overrides:
       - goos: windows
-        format: zip
+        formats:
+          - zip
 dockers:
   - id: linux-amd64
     ids:
@@ -88,18 +89,17 @@ docker_manifests:
       - '{{ .Env.REGISTRY }}/{{ .Env.IMAGE }}:{{ replace .Branch "/" "-" }}-{{ .ShortCommit }}-amd64-{{ .Timestamp }}'
       - '{{ .Env.REGISTRY }}/{{ .Env.IMAGE }}:{{ replace .Branch "/" "-" }}-{{ .ShortCommit }}-arm64-{{ .Timestamp }}'
 signs:
+  # ids must name the build and archive id above; an id that matches nothing signs nothing.
   - ids:
-      - default
-      - darwin
+      - go-project-template
     cmd: cosign
     signature: "${artifact}.sig"
     certificate: "${artifact}.pem"
     args: ["sign-blob", "--yes", "--oidc-provider=github", "--oidc-issuer=https://token.actions.githubusercontent.com", "--output-certificate=${certificate}", "--output-signature=${signature}", "${artifact}"]
     artifacts: all
 docker_signs:
-  - ids:
-      - default
-    artifacts: all
+  # No ids: sign every docker image and manifest. An id that matches no docker id above signs nothing.
+  - artifacts: all
     cmd: cosign
     args: ["sign", "--yes", "--oidc-provider=github", "--oidc-issuer=https://token.actions.githubusercontent.com", "--output-certificate=${certificate}", "--output-signature=${signature}", "${artifact}"]
 checksum:
