@@ -1,24 +1,28 @@
-# syntax=docker/dockerfile:1.12-labs@sha256:5a2914b8a3ae788a4b8874f80dddde9fdf932e1d224fab8bab669bd18f251f9a
-FROM cgr.dev/chainguard/wolfi-base:latest@sha256:eeb70e74e2ac07d3c80a30150bf473970c8b51a57f06daef3e4d065ac52489bc as base
-ARG PROJECT_NAME=go-project-template
-RUN apk add --no-cache ca-certificates
-RUN addgroup -S ${PROJECT_NAME} && adduser -S ${PROJECT_NAME} -G ${PROJECT_NAME}
+# syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-FROM ghcr.io/acorn-io/images-mirror/golang:1.21@sha256:856073656d1a517517792e6cdd2f7a5ef080d3ca2dff33e518c8412f140fdd2d AS build
-ARG PROJECT_NAME=go-project-template
-COPY / /src
+# The default target builds the binary from source, so a plain `docker build .` works without
+# GoReleaser. GoReleaser builds the `goreleaser` target instead, which copies in the binary it has
+# already built for each platform.
+
+FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:ccd523e6cd65ed286bca5101102192dae1e801ee758c6a9cc4fe2555664e460c AS build
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /src
-RUN \
-  --mount=type=cache,target=/go/pkg \
-  --mount=type=cache,target=/root/.cache/go-build \
-  go build -o bin/${PROJECT_NAME} main.go
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY . .
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /out/go-project-template .
 
-FROM base AS goreleaser
-ARG PROJECT_NAME=go-project-template
-COPY ${PROJECT_NAME} /usr/local/bin/${PROJECT_NAME}
-USER ${PROJECT_NAME}
+# chainguard/static publishes only `latest`; the digest pins it, and Dependabot moves the digest.
+# hadolint ignore=DL3007
+FROM cgr.dev/chainguard/static:latest@sha256:9616212efb30553fb3426d2ce6dc82ff0c0199b209052683a76401331b654b80 AS goreleaser
+ARG TARGETPLATFORM
+COPY $TARGETPLATFORM/go-project-template /usr/local/bin/go-project-template
+ENTRYPOINT ["/usr/local/bin/go-project-template"]
 
-FROM base
-ARG PROJECT_NAME=go-project-template
-COPY --from=build /src/bin/${PROJECT_NAME} /usr/local/bin/${PROJECT_NAME}
-USER ${PROJECT_NAME}
+# hadolint ignore=DL3007
+FROM cgr.dev/chainguard/static:latest@sha256:9616212efb30553fb3426d2ce6dc82ff0c0199b209052683a76401331b654b80
+COPY --from=build /out/go-project-template /usr/local/bin/go-project-template
+ENTRYPOINT ["/usr/local/bin/go-project-template"]

@@ -1,13 +1,14 @@
 version: 2
+
 release:
   github:
     owner: swade1987
     name: go-project-template
-env:
-  - REGISTRY=ghcr.io
-  - IMAGE=swade1987/go-project-template
+
 builds:
   - id: go-project-template
+    env:
+      - CGO_ENABLED=0
     goos:
       - linux
       - windows
@@ -20,14 +21,12 @@ builds:
     ldflags:
       - -s
       - -w
-      - -extldflags="-static"
       - -X '{{ .ModulePath }}/pkg/common.SUMMARY=v{{ .Version }}'
       - -X '{{ .ModulePath }}/pkg/common.BRANCH={{ .Branch }}'
       - -X '{{ .ModulePath }}/pkg/common.VERSION={{ .Tag }}'
       - -X '{{ .ModulePath }}/pkg/common.COMMIT={{ .Commit }}'
     mod_timestamp: '{{ .CommitTimestamp }}'
-sboms:
-  - artifacts: archive
+
 archives:
   - id: go-project-template
     ids:
@@ -37,75 +36,65 @@ archives:
       - goos: windows
         formats:
           - zip
-dockers:
-  - id: linux-amd64
-    ids:
-      - go-project-template
-    use: buildx
-    goos: linux
-    goarch: amd64
-    dockerfile: Dockerfile
-    image_templates:
-      - '{{ .Env.REGISTRY }}/{{ .Env.IMAGE }}:v{{ .Version }}-amd64'
-      - '{{ .Env.REGISTRY }}/{{ .Env.IMAGE }}:{{ replace .Branch "/" "-" }}-{{ .ShortCommit }}-amd64-{{ .Timestamp }}'
-    build_flag_templates:
-      - "--platform=linux/amd64"
-      - "--target=goreleaser"
-      - "--pull"
-      - "--build-arg=PROJECT_NAME={{.ProjectName}}"
-      - "--label=org.opencontainers.image.created={{.Date}}"
-      - "--label=org.opencontainers.image.title={{.ProjectName}}"
-      - "--label=org.opencontainers.image.revision={{.FullCommit}}"
-      - "--label=org.opencontainers.image.version={{.Version}}"
-      - '--label=org.opencontainers.image.source={{replace (replace (replace .GitURL "git@" "https://") ".git" "") "github.com:" "github.com/"}}'
 
-  - id: linux-arm64
-    ids:
-      - go-project-template
-    use: buildx
-    goos: linux
-    goarch: arm64
-    dockerfile: Dockerfile
-    image_templates:
-      - '{{ .Env.REGISTRY }}/{{ .Env.IMAGE }}:v{{ .Version }}-arm64'
-      - '{{ .Env.REGISTRY }}/{{ .Env.IMAGE }}:{{ replace .Branch "/" "-" }}-{{ .ShortCommit }}-arm64-{{ .Timestamp }}'
-    build_flag_templates:
-      - "--platform=linux/arm64"
-      - "--target=goreleaser"
-      - "--pull"
-      - "--build-arg=PROJECT_NAME={{.ProjectName}}"
-      - "--label=org.opencontainers.image.created={{.Date}}"
-      - "--label=org.opencontainers.image.title={{.ProjectName}}"
-      - "--label=org.opencontainers.image.revision={{.FullCommit}}"
-      - "--label=org.opencontainers.image.version={{.Version}}"
-      - '--label=org.opencontainers.image.source={{replace (replace (replace .GitURL "git@" "https://") ".git" "") "github.com:" "github.com/"}}'
-docker_manifests:
-  - name_template: '{{ .Env.REGISTRY }}/{{ .Env.IMAGE }}:v{{ .Version }}'
-    image_templates:
-      - '{{ .Env.REGISTRY }}/{{ .Env.IMAGE }}:v{{ .Version }}-amd64'
-      - '{{ .Env.REGISTRY }}/{{ .Env.IMAGE }}:v{{ .Version }}-arm64'
-  - name_template: '{{ .Env.REGISTRY }}/{{ .Env.IMAGE }}:{{ replace .Branch "/" "-" }}-{{ .ShortCommit }}-{{ .Timestamp }}'
-    image_templates:
-      - '{{ .Env.REGISTRY }}/{{ .Env.IMAGE }}:{{ replace .Branch "/" "-" }}-{{ .ShortCommit }}-amd64-{{ .Timestamp }}'
-      - '{{ .Env.REGISTRY }}/{{ .Env.IMAGE }}:{{ replace .Branch "/" "-" }}-{{ .ShortCommit }}-arm64-{{ .Timestamp }}'
-signs:
-  # ids must name the build and archive id above; an id that matches nothing signs nothing.
-  - ids:
-      - go-project-template
-    cmd: cosign
-    signature: "${artifact}.sig"
-    certificate: "${artifact}.pem"
-    args: ["sign-blob", "--yes", "--oidc-provider=github", "--oidc-issuer=https://token.actions.githubusercontent.com", "--output-certificate=${certificate}", "--output-signature=${signature}", "${artifact}"]
-    artifacts: all
-docker_signs:
-  # No ids: sign every docker image and manifest. An id that matches no docker id above signs nothing.
-  - artifacts: all
-    cmd: cosign
-    args: ["sign", "--yes", "--oidc-provider=github", "--oidc-issuer=https://token.actions.githubusercontent.com", "--output-certificate=${certificate}", "--output-signature=${signature}", "${artifact}"]
+sboms:
+  - artifacts: archive
+
 checksum:
   name_template: "checksums.txt"
+
+# Signing checksums.txt covers every archive and SBOM it lists. Signing is keyless: cosign uses the
+# GitHub Actions OIDC token, so there is no key to manage. Verify a download with:
+#   cosign verify-blob --bundle checksums.txt.sigstore.json \
+#     --certificate-identity-regexp '^https://github.com/swade1987/go-project-template/' \
+#     --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
+#   sha256sum --ignore-missing -c checksums.txt
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - "--bundle=${signature}"
+      - "${artifact}"
+      - --yes
+
+dockers_v2:
+  - id: go-project-template
+    ids:
+      - go-project-template
+    images:
+      - ghcr.io/swade1987/go-project-template
+    tags:
+      - "v{{ .Version }}"
+      - "{{ if not .Prerelease }}latest{{ end }}"
+    flags:
+      - --target=goreleaser
+    labels:
+      org.opencontainers.image.title: "{{ .ProjectName }}"
+      org.opencontainers.image.description: "An opinionated Go project template"
+      org.opencontainers.image.created: "{{ .Date }}"
+      org.opencontainers.image.revision: "{{ .FullCommit }}"
+      org.opencontainers.image.version: "{{ .Version }}"
+      org.opencontainers.image.source: "https://github.com/swade1987/go-project-template"
+      org.opencontainers.image.licenses: "MIT"
+      org.opencontainers.image.authors: "Steve Wade"
+    platforms:
+      - linux/amd64
+      - linux/arm64
+
+# Sign each image manifest by digest, so the signature cannot follow a moved tag.
+docker_signs:
+  - cmd: cosign
+    artifacts: manifests
+    args:
+      - sign
+      - "${artifact}@${digest}"
+      - --yes
+
 snapshot:
   version_template: '{{ trimprefix .Summary "v" }}'
-# We are skipping changelog because we are using semantic release
+
+# semantic-release writes the release notes.
 changelog:
   disable: true
