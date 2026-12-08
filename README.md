@@ -1,123 +1,127 @@
 # Go Project Template
 
+[![ci](https://github.com/swade1987/go-project-template/actions/workflows/ci.yml/badge.svg)](https://github.com/swade1987/go-project-template/actions/workflows/ci.yml)
 ![GitHub License](https://img.shields.io/github/license/swade1987/go-project-template)
 [![Go Report Card](https://goreportcard.com/badge/github.com/swade1987/go-project-template)](https://goreportcard.com/report/github.com/swade1987/go-project-template)
 ![GitHub Release](https://img.shields.io/github/v/release/swade1987/go-project-template?include_prereleases)
-![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/swade1987/go-project-template/total)
 
-This is an opinionated go project template to use as a starting point for new projects.
+An opinionated starting point for a Go command-line project, with linting, tests, signed releases,
+container images and dependency updates already wired up.
 
-## Features
+## What you get
 
-- Builds with [GoReleaser](https://goreleaser.com)
-  - Automated with GitHub Actions
-  - Signed with Cosign keyless signing in GitHub Actions (a local key pair is only needed to sign local builds)
-- Linting with [golangci-lint](https://golangci-lint.run/)
-  - Automated with GitHub Actions
-- Builds with Docker
-  - While designed to use goreleaser, you can still just run `docker build`
-- Opinionated Layout
-  - Never use `internal/` folder
-  - Everything is under `pkg/` folder
-- Commits must meet [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
-  - Automated with GitHub Actions ([commit-lint](https://github.com/conventional-changelog/commitlint/#what-is-commitlint))
-- Automatic Dependency Management with [Renovate](https://github.com/renovatebot/renovate)
-- Automatic [Semantic Releases](https://semantic-release.gitbook.io/)
-- Documentation with Material for MkDocs
-- Stubbed out Go Tests (**note:** they are not comprehensive)
+- **A command-line scaffold** on [urfave/cli v3](https://cli.urfave.org/) and `log/slog`, with a
+  global `--log-level` flag, graceful shutdown on `SIGINT` and `SIGTERM`, and an example command to
+  replace.
+- **CI on every pull request**: `go vet`, `go test -race`, a check that `go.mod` and `go.sum` are
+  tidy, [golangci-lint](https://golangci-lint.run/) v2, [hadolint](https://github.com/hadolint/hadolint),
+  and a full snapshot release, so a broken release config fails the pull request rather than the
+  next tag.
+- **Conventional Commits**, checked on every commit and on the pull request title, and
+  [semantic-release](https://semantic-release.gitbook.io/) to version from them.
+- **Releases with [GoReleaser](https://goreleaser.com)**: static binaries for Linux, macOS and
+  Windows on amd64 and arm64, an SBOM for every archive, and a multi-arch container image on
+  `ghcr.io`.
+- **Keyless signing with [cosign](https://docs.sigstore.dev/)**: the checksums file and every image
+  are signed with the GitHub Actions OIDC identity, so there are no signing keys to manage.
+- **A small, non-root image**: a static binary on `cgr.dev/chainguard/static`, about 4 MB.
+- **A hardened pipeline**: every action pinned to a commit SHA, least-privilege tokens, no
+  persisted checkout credentials, and no build cache in the jobs that publish.
+- **Monthly, grouped [Dependabot](https://docs.github.com/en/code-security/dependabot) updates** for
+  Go modules, actions, base images and the docs toolchain.
+- **A documentation site** built from this README with
+  [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/) and published to GitHub Pages.
 
-### Opinionated Decisions
+### Opinionated decisions
 
-- Uses `init` functions for registering commands globally.
-  - This allows for multiple `main` package files to be written and include different commands.
-  - Allows the command code to remain isolated from each other and a simple import to include the command.
+- Code lives under `pkg/`; there is no `internal/` folder.
+- Each command registers itself from its package's `init` function, and `main.go` imports the
+  package for that side effect. Commands stay isolated from each other, and adding one to a binary
+  is a single import.
+- Global flags are defined once on the root command; urfave/cli passes them down to every
+  subcommand.
 
-### Multi-Platform Builds
+## Using the template
 
-This project is designed to build for multiple platforms, including macOS, Linux, and Windows. It also supports
-multiple architectures including amd64 and arm64.
+1. Click **Use this template** on GitHub, then clone your new repository.
+2. Replace the template's name and owner everywhere. From the repository root:
 
-The goreleaser configuration is set up to build for all platforms and architectures by default. It even supports pushing
-multi-architecture docker manifests by default. Some knowledge about GoReleaser's configuration is required should you
-want to remove these capabilities.
+   ```console
+   grep -rl --exclude-dir=.git -e swade1987 -e go-project-template . \
+     | xargs sed -i '' -e 's|swade1987/go-project-template|<owner>/<name>|g' \
+                       -e 's|go-project-template|<name>|g' -e 's|swade1987|<owner>|g'
+   ```
 
-## Building
+   (On Linux, use `sed -i` without the `''`.) Then check the result with `git diff`. Pay attention
+   to `go.mod`, `.goreleaser.yml`, the `Dockerfile`, `.github/CODEOWNERS`, the author in `main.go`
+   and the copyright holder in `LICENSE`.
+3. Replace the `example` command (`pkg/commands/example` and its import in `main.go`) with your
+   own commands.
+4. Replace this README with your project's own. The documentation site is built from it.
+5. Set up the repository on GitHub:
+   - Create a personal access token (classic) with the `repo` scope (`public_repo` is enough for a
+     public repository) and `write:packages`, and save it as an Actions secret named
+     `SEMANTIC_RELEASER_GITHUB_TOKEN`. semantic-release pushes the release tag with it, because a
+     tag pushed with the workflow's own `GITHUB_TOKEN` does not trigger other workflows, so the
+     release would never build. The release workflow also uses it to push the image, and
+     `ghcr.io` accepts only classic tokens.
+   - Under **Settings → Pages**, set the source to **GitHub Actions**.
+   - Protect `main` with a ruleset that requires a pull request and these status checks: `test`,
+     `golangci-lint`, `hadolint`, `release-snapshot`, `commit-lint` and `pr-lint`.
+6. Run `make initialise` to install the pre-commit hooks.
 
-The following will build binaries in snapshot order.
+## Layout
 
-```console
-make build
+```text
+main.go                   root command, signal handling and exit code
+pkg/common/               command registry, global flags, logging and build information
+pkg/commands/example/     an example command to replace
 ```
 
-**Note:** we are skipping signing because this project uses cosign's keyless signing with GitHub Actions OIDC provider.
-
-You can opt to generate a cosign keypair locally and set the following environment variables, and then you can run
-`goreleaser --clean --snapshot` without the `--skip sign` flag to get signed artifacts.
-
-Environment Variables:
-
-- COSIGN_PASSWORD
-- COSIGN_KEY (path to the key file) (recommend cosign.key, it is git ignored already)
+## Development
 
 ```console
-cosign generate-key-pair
+make test         # go test -race
+make lint         # golangci-lint
+make build        # a full snapshot release into dist/, unsigned
+make image        # the container image, built from source with plain docker build
+make docs-serve   # the documentation site on http://localhost:8000
 ```
 
-## Configure
+Run `make` on its own to list every target.
 
-1. Rename Repository
-1. Generate Cosign Keys (optional if you want to run with signing locally, see above)
-1. Replace swade1987 with your GitHub username or organization across the whole project
-1. Update `.goreleaser.yml`, search/replace go-project-template with new project name, adjust GitHub owner
-   (the `signs` ids must keep matching the build id, or nothing gets signed)
-1. Update `main.go`,
-1. Update `go.mod`, rename go project (using IDE is best so renames happen across all files)
-1. Replace the `example` command (`pkg/commands/example` and its import in `main.go`) with your own commands
-1. Replace this README's template sections (Features, Opinionated Decisions, Configure) with your project's own
-   description, then run `make docs-seed` to copy it to `docs/index.md`
+## Releases
 
-### Docker
+Merging to `main` runs semantic-release. A `feat` commit releases a new minor version, a `fix` or
+`perf` commit a new patch, and a breaking change (`feat!:`, or a `BREAKING CHANGE:` footer) a new
+major. Other types, such as `ci`, `build`, `docs` and `chore`, release nothing.
 
-The Dockerfile is set up to build the project and then copy the artifacts from the build into the final image. It is
-also configured to allow you to just run `docker build` directly if you do not want to use GoReleaser.
+semantic-release pushes a `vX.Y.Z` tag and creates the GitHub release. The tag runs GoReleaser,
+which attaches the archives, SBOMs, `checksums.txt` and its signature to the release, and pushes the
+image to `ghcr.io` as `vX.Y.Z` and `latest`. Every push to `main` also builds and signs a snapshot of
+the same release and keeps it as a workflow artifact, so the signing path is exercised before it is
+needed.
 
-To make things easier and faster, the Dockerfile has a default build argument set to `go-project-template`. GoReleaser
-will pass the new project name down (if you update the `.goreleaser.yml` file) and the Dockerfile will use that instead.
-
-However, it would be better longer term to update this argument in the file or remove it all together.
-
-### Signing
-
-Signing happens via cosign's keyless features using the GitHub Actions OIDC provider.
-
-### Releases
-
-In order for Semantic Releases and GoReleaser to work properly you have to create a PAT to run Semantic Release
-so it's actions against the repository can trigger other workflows. Unfortunately there is no way to trigger
-a workflow from a workflow if both are run by the automatically generated GitHub Actions secret.
-
-1. Create PAT that has content `write` permissions to the repository
-2. Create GitHub Action Secret
-   - `SEMANTIC_RELEASER_GITHUB_TOKEN` -> populated with PAT from step 1
-3. Done
-
-## Documentation
-
-The project is built to have the documentation right alongside the code in the `docs/` directory leveraging Mkdocs Material.
-
-In the root of the project exists mkdocs.yml which drives the configuration for the documentation.
-
-This README.md is currently copied to `docs/index.md` and the documentation is automatically published to the GitHub
-pages location for this repository using a GitHub Action workflow. It does not use the `gh-pages` branch.
-
-### Running Locally
+### Verifying a release
 
 ```console
-make docs-serve
+cosign verify-blob --bundle checksums.txt.sigstore.json \
+  --certificate-identity-regexp '^https://github.com/swade1987/go-project-template/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  checksums.txt
+sha256sum --ignore-missing -c checksums.txt
+
+cosign verify ghcr.io/swade1987/go-project-template:vX.Y.Z \
+  --certificate-identity-regexp '^https://github.com/swade1987/go-project-template/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-OR (if you have docker)
+## Contributing
 
-```console
-docker run --rm -it -p 8000:8000 -v ${PWD}:/docs squidfunk/mkdocs-material
-```
+See [CONTRIBUTING.md](https://github.com/swade1987/go-project-template/blob/main/CONTRIBUTING.md).
+Report security issues privately, as described in
+[SECURITY.md](https://github.com/swade1987/go-project-template/blob/main/SECURITY.md).
+
+## License
+
+[MIT](https://github.com/swade1987/go-project-template/blob/main/LICENSE)
