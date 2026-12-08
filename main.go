@@ -1,68 +1,56 @@
 package main
 
 import (
+	"context"
+	"fmt"
+	"log/slog"
 	"os"
-	"path"
+	"os/signal"
+	"path/filepath"
+	"syscall"
 
-	"github.com/rancher/wrangler/pkg/signals"
+	"github.com/urfave/cli/v3"
+
 	"github.com/swade1987/go-project-template/pkg/common"
-	"github.com/urfave/cli/v2"
-	"go.uber.org/zap"
 
+	// Commands register themselves with the common package from their init functions.
 	_ "github.com/swade1987/go-project-template/pkg/commands/example"
 )
 
-func initializeLogger() *zap.Logger {
-	// Create a default production logger until the Before function configures it
-	logger, _ := zap.NewProduction()
-	return logger
-}
-
-// syncLogger flushes the logger buffer
-func syncLogger(logger *zap.Logger) {
-	_ = logger.Sync() // ignore sync errors
-}
-
 func main() {
-	defer func() {
-		if r := recover(); r != nil {
-			// For zap, we'll check if it's a logger error
-			if _, ok := r.(error); ok {
-				os.Exit(1)
+	os.Exit(run(os.Args))
+}
+
+// run executes the application and returns the process exit code. It is split out of main so the
+// deferred signal cleanup runs before os.Exit.
+func run(args []string) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	if err := newApp(filepath.Base(args[0])).Run(ctx, args); err != nil {
+		slog.Error("application error", slog.Any("error", err))
+		return 1
+	}
+
+	return 0
+}
+
+// newApp builds the root command from the commands registered with the common package.
+func newApp(name string) *cli.Command {
+	return &cli.Command{
+		Name:     name,
+		Usage:    common.AppVersion.Name,
+		Version:  common.AppVersion.Summary,
+		Authors:  []any{"Steve Wade"},
+		Flags:    common.Flags(),
+		Before:   common.Before,
+		Commands: common.GetCommands(),
+		Action: func(_ context.Context, cmd *cli.Command) error {
+			if cmd.Args().Present() {
+				return fmt.Errorf("unknown command %q", cmd.Args().First())
 			}
-			panic(r)
-		}
-	}()
 
-	// Initialize default logger
-	logger := initializeLogger()
-	defer syncLogger(logger)
-
-	app := cli.NewApp()
-	app.Name = path.Base(os.Args[0])
-	app.Usage = common.AppVersion.Name
-	app.Version = common.AppVersion.Summary
-	app.Authors = []*cli.Author{
-		{
-			Name:  "Steve Wade",
-			Email: "steven@stevenwade.co.uk",
+			return cli.ShowRootCommandHelp(cmd)
 		},
-	}
-
-	app.Before = common.Before
-	app.Flags = common.Flags()
-
-	app.Commands = common.GetCommands()
-	app.CommandNotFound = func(context *cli.Context, command string) {
-		logger.Fatal("command not found",
-			zap.String("command", command),
-		)
-	}
-
-	ctx := signals.SetupSignalContext()
-	if err := app.RunContext(ctx, os.Args); err != nil {
-		logger.Fatal("application error",
-			zap.Error(err),
-		)
 	}
 }
