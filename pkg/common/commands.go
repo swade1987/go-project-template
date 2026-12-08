@@ -1,35 +1,41 @@
 package common
 
 import (
-	"github.com/urfave/cli/v2"
-	"go.uber.org/zap"
+	"sync"
+
+	"github.com/urfave/cli/v3"
 )
 
-var commands = make(map[string][]*cli.Command, 0)
-var logger = zap.L()
+const mainGroup = "_main_"
 
-// RegisterSubcommand allows you to register a command under a group
+var (
+	mu       sync.Mutex
+	commands = map[string][]*cli.Command{}
+)
+
+// RegisterSubcommand registers a command under a named group, for commands that build their own
+// subcommand tree.
 func RegisterSubcommand(group string, command *cli.Command) {
-	logger.Debug("Registering", zap.String("command", command.Name), zap.String("group", group))
+	mu.Lock()
+	defer mu.Unlock()
+
 	commands[group] = append(commands[group], command)
 }
 
-// GetSubcommands retrieves all commands assigned to a group
+// GetSubcommands returns the commands registered under a named group.
 func GetSubcommands(group string) []*cli.Command {
-	return commands[group]
+	mu.Lock()
+	defer mu.Unlock()
+
+	return append([]*cli.Command(nil), commands[group]...)
 }
 
-// RegisterCommand -- allows you to register a command under the main group
+// RegisterCommand registers a top-level command. Call it from the command package's init function.
 func RegisterCommand(command *cli.Command) {
-	logger.Debug("Registering", zap.String("command", command.Name), zap.String("group", "_main_"))
-	commands["_main_"] = append(commands["_main_"], command)
+	RegisterSubcommand(mainGroup, command)
 }
 
-// GetCommands -- retrieves all commands assigned to the main group
+// GetCommands returns the registered top-level commands.
 func GetCommands() []*cli.Command {
-	logger.Info("retrieving commands",
-		zap.Int("command_count", len(commands["_main_"])),
-		zap.Any("registered_commands", commands),
-	)
-	return commands["_main_"]
+	return GetSubcommands(mainGroup)
 }

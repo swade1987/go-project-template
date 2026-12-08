@@ -1,48 +1,45 @@
 package common
 
 import (
+	"context"
 	"fmt"
+	"log/slog"
+	"os"
 
-	"go.uber.org/zap"
-	"go.uber.org/zap/zapcore"
-
-	"github.com/urfave/cli/v2"
+	"github.com/urfave/cli/v3"
 )
 
+// Flags returns the global flags. Flags set on the root command apply to every subcommand.
 func Flags() []cli.Flag {
-	globalFlags := []cli.Flag{
+	return []cli.Flag{
 		&cli.StringFlag{
 			Name:    "log-level",
-			Usage:   "Log Level",
+			Usage:   "log level: debug, info, warn or error",
 			Aliases: []string{"l"},
-			EnvVars: []string{"LOGLEVEL"},
+			Sources: cli.EnvVars("LOG_LEVEL"),
 			Value:   "info",
 		},
 	}
-
-	return globalFlags
 }
 
-func Before(c *cli.Context) error {
-	config := zap.NewProductionConfig()
-
-	// Set log level
-	switch c.String("log-level") {
-	case "trace", "debug":
-		config.Level = zap.NewAtomicLevelAt(zapcore.DebugLevel)
-	case "info":
-		config.Level = zap.NewAtomicLevelAt(zapcore.InfoLevel)
-	case "warn":
-		config.Level = zap.NewAtomicLevelAt(zapcore.WarnLevel)
-	case "error":
-		config.Level = zap.NewAtomicLevelAt(zapcore.ErrorLevel)
-	}
-
-	logger, err := config.Build()
+// Before configures the default logger from the global flags. It runs before any command.
+func Before(ctx context.Context, cmd *cli.Command) (context.Context, error) {
+	level, err := ParseLogLevel(cmd.String("log-level"))
 	if err != nil {
-		return fmt.Errorf("failed to initialize logger: %w", err)
+		return ctx, err
 	}
 
-	zap.ReplaceGlobals(logger)
-	return nil
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: level})))
+
+	return ctx, nil
+}
+
+// ParseLogLevel converts a level name such as "debug" or "warn" into a slog.Level.
+func ParseLogLevel(s string) (slog.Level, error) {
+	var level slog.Level
+	if err := level.UnmarshalText([]byte(s)); err != nil {
+		return level, fmt.Errorf("invalid log level %q: use debug, info, warn or error", s)
+	}
+
+	return level, nil
 }
