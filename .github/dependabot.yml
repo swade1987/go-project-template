@@ -19,7 +19,9 @@ updates:
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "chore"
+      # fix, not chore, so a dependency or base-image update (security fixes included)
+      # ships in a patch release instead of waiting for the next feat or fix.
+      prefix: "fix"
       include: "scope"
     groups:
       gomod-minor-and-patch:
@@ -33,7 +35,9 @@ updates:
     cooldown:
       default-days: 7
     commit-message:
-      prefix: "chore"
+      # fix, not chore, so a dependency or base-image update (security fixes included)
+      # ships in a patch release instead of waiting for the next feat or fix.
+      prefix: "fix"
       include: "scope"
     groups:
       docker-minor-and-patch:

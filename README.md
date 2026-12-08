@@ -32,7 +32,8 @@ container images and dependency updates already wired up.
   the golangci-lint version in CI and in pre-commit, disagree. Dependabot can bump one copy but not
   the other, so its pull request fails until both move together.
 - **Monthly, grouped [Dependabot](https://docs.github.com/en/code-security/dependabot) updates** for
-  Go modules, actions, base images and the docs toolchain.
+  Go modules, actions, base images, pre-commit hooks and the docs toolchain. Go module and base
+  image updates are `fix` commits, so they ship in a patch release.
 - **A documentation site** built from this README with
   [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/) and published to GitHub Pages.
 
@@ -66,11 +67,14 @@ container images and dependency updates already wired up.
    own commands.
 4. Replace this README with your project's own. The documentation site is built from it.
 5. Set up the repository on GitHub:
+   - Under **Settings → Environments**, create an environment named `release` and limit its
+     deployment branches to `main` and `next`.
    - Create a fine-grained personal access token for this repository with read and write access
-     to contents, issues and pull requests, and save it as an Actions secret named
-     `SEMANTIC_RELEASER_GITHUB_TOKEN`. Only semantic-release uses it: it pushes the release tag,
-     and a tag pushed with the workflow's own `GITHUB_TOKEN` would not trigger the release
-     workflow. The release workflow itself publishes with `GITHUB_TOKEN`.
+     to contents, issues and pull requests, and save it as a secret named
+     `SEMANTIC_RELEASER_GITHUB_TOKEN` in the `release` environment, so no other branch can read
+     it. Only semantic-release uses it: it pushes the release tag, and a tag pushed with the
+     workflow's own `GITHUB_TOKEN` would not trigger the release workflow. The release workflow
+     itself publishes with `GITHUB_TOKEN`.
    - Under **Settings → Code security**, enable **Private vulnerability reporting**, which
      `SECURITY.md` points reporters to.
    - Under **Settings → Pages**, set the source to **GitHub Actions**.
