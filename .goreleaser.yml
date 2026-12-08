@@ -4,6 +4,8 @@ release:
   github:
     owner: swade1987
     name: go-project-template
+  # Keep semantic-release's prereleases (the next channel) marked as prereleases.
+  prerelease: auto
 
 builds:
   - id: go-project-template
@@ -44,9 +46,11 @@ checksum:
   name_template: "checksums.txt"
 
 # Signing checksums.txt covers every archive and SBOM it lists. Signing is keyless: cosign uses the
-# GitHub Actions OIDC token, so there is no key to manage. Verify a download with:
+# GitHub Actions OIDC token, so there is no key to manage. Verify a download against the identity of
+# the release workflow running on a tag; snapshots built from branches are signed too, but by a
+# different identity, so they fail this check:
 #   cosign verify-blob --bundle checksums.txt.sigstore.json \
-#     --certificate-identity-regexp '^https://github.com/swade1987/go-project-template/' \
+#     --certificate-identity-regexp '^https://github\.com/swade1987/go-project-template/\.github/workflows/goreleaser\.yml@refs/tags/v' \
 #     --certificate-oidc-issuer https://token.actions.githubusercontent.com checksums.txt
 #   sha256sum --ignore-missing -c checksums.txt
 signs:

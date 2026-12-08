@@ -1,5 +1,8 @@
 .idea/
 dist/
+/go-project-template
 public/
 .env*
 *.key
+docs/index.md
+coverage.out

@@ -29,5 +29,11 @@ jobs:
         with:
           node-version: "lts/*"
       - uses: cycjimmy/semantic-release-action@ad51787758d9654d5a75150a89a6fa9b3ccef95e # v8.1.4
+        with:
+          # Pinned: the action otherwise installs the latest semantic-release from npm on every run,
+          # and that code runs with the release token.
+          semantic_version: 25.0.9
+          extra_plugins: |
+            conventional-changelog-conventionalcommits@9.3.1
         env:
           GITHUB_TOKEN: ${{ secrets.SEMANTIC_RELEASER_GITHUB_TOKEN }}

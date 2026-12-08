@@ -6,6 +6,11 @@ edit_uri: ""
 
 site_dir: public
 
+# index.md is generated from README.md at build time (see the docs workflow and `make docs-serve`),
+# so the README stays the single source. requirements.txt pins the docs toolchain.
+exclude_docs: |
+  requirements.txt
+
 # Configuration
 theme:
   name: material
