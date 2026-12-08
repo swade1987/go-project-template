@@ -25,8 +25,12 @@ container images and dependency updates already wired up.
 - **Keyless signing with [cosign](https://docs.sigstore.dev/)**: the checksums file and every image
   are signed with the GitHub Actions OIDC identity, so there are no signing keys to manage.
 - **A small, non-root image**: a static binary on `cgr.dev/chainguard/static`, about 4 MB.
-- **A hardened pipeline**: every action pinned to a commit SHA, least-privilege tokens, no
-  persisted checkout credentials, and no build cache in the jobs that publish.
+- **A hardened pipeline**: every action pinned to a commit SHA, semantic-release pinned too, the
+  workflow's own `GITHUB_TOKEN` for publishing, no persisted checkout credentials, and no build
+  cache in the jobs that publish.
+- **A guard against version drift**: CI fails when the Dockerfile's Go version and `go.mod`'s, or
+  the golangci-lint version in CI and in pre-commit, disagree. Dependabot can bump one copy but not
+  the other, so its pull request fails until both move together.
 - **Monthly, grouped [Dependabot](https://docs.github.com/en/code-security/dependabot) updates** for
   Go modules, actions, base images and the docs toolchain.
 - **A documentation site** built from this README with
@@ -52,19 +56,23 @@ container images and dependency updates already wired up.
                        -e 's|go-project-template|<name>|g' -e 's|swade1987|<owner>|g'
    ```
 
-   (On Linux, use `sed -i` without the `''`.) Then check the result with `git diff`. Pay attention
-   to `go.mod`, `.goreleaser.yml`, the `Dockerfile`, `.github/CODEOWNERS`, the author in `main.go`
-   and the copyright holder in `LICENSE`.
+   (On Linux, use `sed -i` without the `''`.) Then check the result with `git diff`. The command
+   leaves some text that names this template or its author, which you will want to change by hand:
+   the author in `main.go`, the copyright holder in `LICENSE`, the image `description` and
+   `authors` labels in `.goreleaser.yml`, and `site_name` in `mkdocs.yml`. Container image names
+   must be lowercase, so use a lowercase owner in `.goreleaser.yml` even if your GitHub name is
+   not.
 3. Replace the `example` command (`pkg/commands/example` and its import in `main.go`) with your
    own commands.
 4. Replace this README with your project's own. The documentation site is built from it.
 5. Set up the repository on GitHub:
-   - Create a personal access token (classic) with the `repo` scope (`public_repo` is enough for a
-     public repository) and `write:packages`, and save it as an Actions secret named
-     `SEMANTIC_RELEASER_GITHUB_TOKEN`. semantic-release pushes the release tag with it, because a
-     tag pushed with the workflow's own `GITHUB_TOKEN` does not trigger other workflows, so the
-     release would never build. The release workflow also uses it to push the image, and
-     `ghcr.io` accepts only classic tokens.
+   - Create a fine-grained personal access token for this repository with read and write access
+     to contents, issues and pull requests, and save it as an Actions secret named
+     `SEMANTIC_RELEASER_GITHUB_TOKEN`. Only semantic-release uses it: it pushes the release tag,
+     and a tag pushed with the workflow's own `GITHUB_TOKEN` would not trigger the release
+     workflow. The release workflow itself publishes with `GITHUB_TOKEN`.
+   - Under **Settings → Code security**, enable **Private vulnerability reporting**, which
+     `SECURITY.md` points reporters to.
    - Under **Settings → Pages**, set the source to **GitHub Actions**.
    - Protect `main` with a ruleset that requires a pull request and these status checks: `test`,
      `golangci-lint`, `hadolint`, `release-snapshot`, `commit-lint` and `pr-lint`.
@@ -99,20 +107,24 @@ major. Other types, such as `ci`, `build`, `docs` and `chore`, release nothing.
 semantic-release pushes a `vX.Y.Z` tag and creates the GitHub release. The tag runs GoReleaser,
 which attaches the archives, SBOMs, `checksums.txt` and its signature to the release, and pushes the
 image to `ghcr.io` as `vX.Y.Z` and `latest`. Every push to `main` also builds and signs a snapshot of
-the same release and keeps it as a workflow artifact, so the signing path is exercised before it is
-needed.
+the same release, signs `checksums.txt`, and keeps it all as a workflow artifact, so a problem with
+checksum signing shows up before a release needs it. Images are built for snapshots but signed only
+on a release, because they are only pushed then.
+
+The verification commands below accept only signatures made by the release workflow on a tag.
+Snapshots are signed from branches, by a different identity, so they fail them.
 
 ### Verifying a release
 
 ```console
 cosign verify-blob --bundle checksums.txt.sigstore.json \
-  --certificate-identity-regexp '^https://github.com/swade1987/go-project-template/' \
+  --certificate-identity-regexp '^https://github\.com/swade1987/go-project-template/\.github/workflows/goreleaser\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   checksums.txt
 sha256sum --ignore-missing -c checksums.txt
 
 cosign verify ghcr.io/swade1987/go-project-template:vX.Y.Z \
-  --certificate-identity-regexp '^https://github.com/swade1987/go-project-template/' \
+  --certificate-identity-regexp '^https://github\.com/swade1987/go-project-template/\.github/workflows/goreleaser\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 

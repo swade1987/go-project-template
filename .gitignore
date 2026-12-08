@@ -1,5 +1,6 @@
 .idea/
 dist/
+/go-project-template
 public/
 .env*
 *.key

@@ -3,11 +3,10 @@ branches:
   - name: next
     prerelease: true
     channel: next
-  - name: beta
-    prerelease: true
-    channel: beta
-  - name: +([0-9])?(.{+([0-9]),x}).x
 plugins:
-  - "@semantic-release/commit-analyzer"
-  - "@semantic-release/release-notes-generator"
+  # The conventionalcommits preset understands `feat!:`; the default (angular) preset ignores it.
+  - - "@semantic-release/commit-analyzer"
+    - preset: conventionalcommits
+  - - "@semantic-release/release-notes-generator"
+    - preset: conventionalcommits
   - "@semantic-release/github"

@@ -22,6 +22,10 @@ the tests and a Conventional Commits check before anything reaches CI.
 
 ## Testing changes locally
 
+You need Go (the version in `go.mod`), [golangci-lint](https://golangci-lint.run/),
+[GoReleaser](https://goreleaser.com), [syft](https://github.com/anchore/syft) and Docker with buildx
+for the targets below, and [pre-commit](https://pre-commit.com) for the hooks.
+
 ```console
 make test    # go test -race
 make lint    # golangci-lint

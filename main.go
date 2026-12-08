@@ -39,7 +39,7 @@ func run(args []string) int {
 func newApp(name string) *cli.Command {
 	return &cli.Command{
 		Name:     name,
-		Usage:    common.AppVersion.Name,
+		Usage:    "an opinionated Go project template",
 		Version:  common.AppVersion.Summary,
 		Authors:  []any{"Steve Wade"},
 		Flags:    common.Flags(),

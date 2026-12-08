@@ -1,4 +1,5 @@
-MKDOCS_IMAGE := squidfunk/mkdocs-material:9.8.2
+# Use the mkdocs-material version pinned in docs/requirements.txt, which Dependabot keeps current.
+MKDOCS_IMAGE := squidfunk/mkdocs-material:$(shell sed -n 's/^mkdocs-material==//p' docs/requirements.txt)
 
 .PHONY: help initialise test lint build image docs-build docs-serve
 

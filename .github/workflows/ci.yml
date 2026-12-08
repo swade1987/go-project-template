@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - name: check pinned versions agree
+        run: .github/scripts/check-versions.sh
       - name: check go.mod and go.sum are tidy
         run: go mod tidy -diff
       - name: go vet

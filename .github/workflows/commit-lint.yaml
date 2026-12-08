@@ -6,10 +6,15 @@ on:
       - opened
       - edited
       - synchronize
+      - reopened
 
 permissions:
-  contents: read
-  pull-requests: read
+  contents: read # check out the pull request's commits
+  pull-requests: read # read the pull request's commit range
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   commit-lint:
