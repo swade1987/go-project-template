@@ -4,7 +4,7 @@
 # GoReleaser. GoReleaser builds the `goreleaser` target instead, which copies in the binary it has
 # already built for each platform.
 
-FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:ccd523e6cd65ed286bca5101102192dae1e801ee758c6a9cc4fe2555664e460c AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a AS build
 ARG TARGETOS
 ARG TARGETARCH
 WORKDIR /src
